@@ -2,6 +2,8 @@ workflows:
   ios-ipa:
     name: Build PantsirS1M IPA
     instance_type: mac_mini_m2
+    environment:
+      xcode: 26.4
     scripts:
       - name: Unpack & Generate Xcode Project
         script: |
