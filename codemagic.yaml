@@ -1,5 +1,5 @@
 workflows:
-  ios-unsigned-ipa:
+  ios-ipa:
     name: Build Симулятор ПВО (Unsigned IPA)
     max_build_duration: 30
     instance_type: mac_mini_m2
@@ -31,8 +31,4 @@ workflows:
           plutil -convert xml1 Payload/PantsirS1M.app/Info.plist
           chmod -R 755 Payload
 
-          IPA_NAME="PantsirS1M_b${CM_BUILD_NUMBER:-1}.ipa"
-          zip -qry -X "$IPA_NAME" Payload
-          unzip -l "$IPA_NAME" | grep Info.plist
-    artifacts:
-      - PantsirS1M*.ipa
+          IPA_NAME="PantsirS1M_b
