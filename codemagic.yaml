@@ -7,11 +7,13 @@ workflows:
     scripts:
       - name: Unpack & Generate Xcode Project
         script: |
+          set -e
           unzip -o PantsirS1M_iOS.zip
           brew install xcodegen
           xcodegen generate
       - name: Build unsigned IPA
         script: |
+          set -e
           xcodebuild \
             -project PantsirS1M.xcodeproj \
             -scheme PantsirS1M \
@@ -22,8 +24,10 @@ workflows:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
             build
+          rm -rf Payload PantsirS1M.ipa
           mkdir -p Payload
           cp -R build/Build/Products/Release-iphoneos/PantsirS1M.app Payload/
-          zip -qr PantsirS1M.ipa Payload
+          codesign --force --deep --sign - Payload/PantsirS1M.app
+          zip -qry PantsirS1M.ipa Payload
     artifacts:
       - PantsirS1M.ipa
