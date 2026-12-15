@@ -14,20 +14,19 @@ workflows:
       - name: Build unsigned IPA
         script: |
           set -e
-          xcodebuild \
+          xcodebuild archive \
             -project PantsirS1M.xcodeproj \
             -scheme PantsirS1M \
             -configuration Release \
             -sdk iphoneos \
-            -derivedDataPath build \
+            -archivePath build/PantsirS1M.xcarchive \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY="" \
-            build
+            CODE_SIGN_IDENTITY=""
           rm -rf Payload PantsirS1M.ipa
           mkdir -p Payload
-          cp -R build/Build/Products/Release-iphoneos/PantsirS1M.app Payload/
-          codesign --force --deep --sign - Payload/PantsirS1M.app
-          zip -qry PantsirS1M.ipa Payload
+          cp -R build/PantsirS1M.xcarchive/Products/Applications/PantsirS1M.app Payload/
+          ditto -c -k --sequesterRsrc --keepParent Payload PantsirS1M.ipa
+          unzip -l PantsirS1M.ipa
     artifacts:
       - PantsirS1M.ipa
