@@ -26,7 +26,6 @@ workflows:
           rm -rf Payload PantsirS1M.ipa
           mkdir -p Payload
           cp -R build/PantsirS1M.xcarchive/Products/Applications/PantsirS1M.app Payload/
-          ditto -c -k --sequesterRsrc --keepParent Payload PantsirS1M.ipa
-          unzip -l PantsirS1M.ipa
+          zip -qr -X PantsirS1M.ipa Payload
     artifacts:
       - PantsirS1M.ipa
