@@ -1,33 +1,52 @@
 workflows:
   ios-ipa:
-    name: Build Симулятор ПВО (Unsigned IPA)
-    max_build_duration: 30
+    name: Build Unsigned iOS IPA (GBox)
     instance_type: mac_mini_m2
+    max_build_duration: 60
     environment:
-      xcode: 26.4
+      xcode: latest
     scripts:
       - name: Unpack & Generate Xcode Project
         script: |
-          set -e
-          unzip -o PantsirS1M_iOS.zip
-          brew install xcodegen
+          rm -rf "$CM_BUILD_DIR/src"
+          mkdir -p "$CM_BUILD_DIR/src"
+          unzip -oq "$CM_BUILD_DIR/PantsirS1M_iOS.zip" -d "$CM_BUILD_DIR/src"
+          cd "$CM_BUILD_DIR/src"
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
           xcodegen generate
-      - name: Build unsigned IPA
+
+      - name: Build Unsigned Archive
         script: |
-          set -e
+          cd "$CM_BUILD_DIR/src"
           xcodebuild archive \
             -project PantsirS1M.xcodeproj \
             -scheme PantsirS1M \
             -configuration Release \
-            -sdk iphoneos \
-            -archivePath build/PantsirS1M.xcarchive \
+            -destination "generic/platform=iOS" \
+            -archivePath "$CM_BUILD_DIR/build/PantsirS1M.xcarchive" \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY=""
 
-          rm -rf Payload PantsirS1M.ipa PantsirS1M_v6.ipa
-          mkdir -p Payload
-          cp -R build/PantsirS1M.xcarchive/Products/Applications/PantsirS1M.app Payload/
-          zip -qr -X PantsirS1M_v6.ipa Payload
+      - name: Package & Verify Unsigned IPA for GBox
+        script: |
+          APP_PATH="$CM_BUILD_DIR/build/PantsirS1M.xcarchive/Products/Applications/PantsirS1M.app"
+          test -f "$APP_PATH/Info.plist" || { echo "ERROR: Info.plist missing"; exit 1; }
+
+          rm -rf "$CM_BUILD_DIR/ipa_root"
+          mkdir -p "$CM_BUILD_DIR/ipa_root/Payload"
+          cp -R "$APP_PATH" "$CM_BUILD_DIR/ipa_root/Payload/"
+          xattr -cr "$CM_BUILD_DIR/ipa_root/Payload/PantsirS1M.app" || true
+
+          cd "$CM_BUILD_DIR/ipa_root"
+          zip -qr -X "$CM_BUILD_DIR/build/PantsirS1M_v9.ipa" Payload
+
+          unzip -l "$CM_BUILD_DIR/build/PantsirS1M_v9.ipa" | grep -E "Payload/[^/]+\.app/Info\.plist$" || {
+            echo "ERROR: Invalid IPA structure"
+            exit 1
+          }
+          ls -lh "$CM_BUILD_DIR/build/PantsirS1M_v9.ipa"
     artifacts:
-      - PantsirS1M_v6.ipa
+      - build/PantsirS1M_v9.ipa
