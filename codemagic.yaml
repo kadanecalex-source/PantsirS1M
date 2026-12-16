@@ -6,11 +6,13 @@ workflows:
     environment:
       xcode: latest
     scripts:
-      - name: Unpack & Generate Xcode Project
+      - name: Unpack 3 Archives & Generate Xcode Project
         script: |
           rm -rf "$CM_BUILD_DIR/src"
           mkdir -p "$CM_BUILD_DIR/src"
-          unzip -oq "$CM_BUILD_DIR/PantsirS1M_iOS.zip" -d "$CM_BUILD_DIR/src"
+          unzip -oq "$CM_BUILD_DIR/PantsirS1M_CodeAndAssets.zip" -d "$CM_BUILD_DIR/src"
+          unzip -oq "$CM_BUILD_DIR/PantsirS1M_Models_1.zip" -d "$CM_BUILD_DIR/src"
+          unzip -oq "$CM_BUILD_DIR/PantsirS1M_Models_2.zip" -d "$CM_BUILD_DIR/src"
           cd "$CM_BUILD_DIR/src"
           if ! command -v xcodegen >/dev/null 2>&1; then
             brew install xcodegen
@@ -41,12 +43,12 @@ workflows:
           xattr -cr "$CM_BUILD_DIR/ipa_root/Payload/PantsirS1M.app" || true
 
           cd "$CM_BUILD_DIR/ipa_root"
-          zip -qr -X "$CM_BUILD_DIR/build/PantsirS1M_v9.ipa" Payload
+          zip -qr -X "$CM_BUILD_DIR/build/PantsirS1M_v10.ipa" Payload
 
-          unzip -l "$CM_BUILD_DIR/build/PantsirS1M_v9.ipa" | grep -E "Payload/[^/]+\.app/Info\.plist$" || {
+          unzip -l "$CM_BUILD_DIR/build/PantsirS1M_v10.ipa" | grep -E "Payload/[^/]+\.app/Info\.plist$" || {
             echo "ERROR: Invalid IPA structure"
             exit 1
           }
-          ls -lh "$CM_BUILD_DIR/build/PantsirS1M_v9.ipa"
+          ls -lh "$CM_BUILD_DIR/build/PantsirS1M_v10.ipa"
     artifacts:
-      - build/PantsirS1M_v9.ipa
+      - build/PantsirS1M_v10.ipa
