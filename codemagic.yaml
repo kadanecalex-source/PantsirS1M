@@ -4,7 +4,7 @@ workflows:
     instance_type: mac_mini_m2
     max_build_duration: 60
     environment:
-      xcode: latest
+      xcode: 16.4
     scripts:
       - name: Unpack 3 Archives & Generate Xcode Project
         script: |
@@ -19,7 +19,7 @@ workflows:
           fi
           xcodegen generate
 
-      - name: Build Unsigned Archive
+      - name: Build Archive
         script: |
           cd "$CM_BUILD_DIR/src"
           xcodebuild archive \
@@ -32,7 +32,7 @@ workflows:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY=""
 
-      - name: Package & Verify Unsigned IPA for GBox
+      - name: Ad-Hoc Sign & Package IPA for GBox
         script: |
           APP_PATH="$CM_BUILD_DIR/build/PantsirS1M.xcarchive/Products/Applications/PantsirS1M.app"
           test -f "$APP_PATH/Info.plist" || { echo "ERROR: Info.plist missing"; exit 1; }
@@ -42,13 +42,13 @@ workflows:
           cp -R "$APP_PATH" "$CM_BUILD_DIR/ipa_root/Payload/"
           xattr -cr "$CM_BUILD_DIR/ipa_root/Payload/PantsirS1M.app" || true
 
+          # Создаём корректный LC_CODE_SIGNATURE, чтобы GBox (zsign) переподписал без ошибки
+          codesign --force --deep --sign - --timestamp=none "$CM_BUILD_DIR/ipa_root/Payload/PantsirS1M.app"
+
           cd "$CM_BUILD_DIR/ipa_root"
           zip -qr -X "$CM_BUILD_DIR/build/PantsirS1M_v10.ipa" Payload
 
-          unzip -l "$CM_BUILD_DIR/build/PantsirS1M_v10.ipa" | grep -E "Payload/[^/]+\.app/Info\.plist$" || {
-            echo "ERROR: Invalid IPA structure"
-            exit 1
-          }
+          unzip -tq "$CM_BUILD_DIR/build/PantsirS1M_v10.ipa"
           ls -lh "$CM_BUILD_DIR/build/PantsirS1M_v10.ipa"
     artifacts:
       - build/PantsirS1M_v10.ipa
