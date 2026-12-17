@@ -1,54 +1,54 @@
 workflows:
   ios-ipa:
-    name: Build Unsigned iOS IPA (GBox)
+    name: Build Unsigned iOS IPA (v11)
     instance_type: mac_mini_m2
     max_build_duration: 60
     environment:
-      xcode: 16.4
+      xcode: 26.4
+      vars:
+        IPA_NAME: "PantsirS1M_v11.ipa"
     scripts:
-      - name: Unpack 3 Archives & Generate Xcode Project
+      - name: Unpack ZIP Archives
         script: |
-          rm -rf "$CM_BUILD_DIR/src"
-          mkdir -p "$CM_BUILD_DIR/src"
-          unzip -oq "$CM_BUILD_DIR/PantsirS1M_CodeAndAssets.zip" -d "$CM_BUILD_DIR/src"
-          unzip -oq "$CM_BUILD_DIR/PantsirS1M_Models_1.zip" -d "$CM_BUILD_DIR/src"
-          unzip -oq "$CM_BUILD_DIR/PantsirS1M_Models_2.zip" -d "$CM_BUILD_DIR/src"
-          cd "$CM_BUILD_DIR/src"
+          rm -rf PantsirS1M project.yml
+          for z in PantsirS1M_*.zip; do
+            echo "Unpacking $z..."
+            unzip -oq "$z"
+          done
+
+      - name: Generate Xcode Project (XcodeGen)
+        script: |
           if ! command -v xcodegen >/dev/null 2>&1; then
             brew install xcodegen
           fi
           xcodegen generate
 
-      - name: Build Archive
+      - name: Build Unsigned Archive
         script: |
-          cd "$CM_BUILD_DIR/src"
           xcodebuild archive \
             -project PantsirS1M.xcodeproj \
             -scheme PantsirS1M \
             -configuration Release \
             -destination "generic/platform=iOS" \
-            -archivePath "$CM_BUILD_DIR/build/PantsirS1M.xcarchive" \
+            -archivePath "$CM_BUILD_DIR/PantsirS1M.xcarchive" \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY=""
 
-      - name: Ad-Hoc Sign & Package IPA for GBox
+      - name: Package & Verify Unsigned IPA
         script: |
-          APP_PATH="$CM_BUILD_DIR/build/PantsirS1M.xcarchive/Products/Applications/PantsirS1M.app"
-          test -f "$APP_PATH/Info.plist" || { echo "ERROR: Info.plist missing"; exit 1; }
+          APP_PATH="$CM_BUILD_DIR/PantsirS1M.xcarchive/Products/Applications/PantsirS1M.app"
+          test -d "$APP_PATH" || { echo "ERROR: .app bundle missing at $APP_PATH"; exit 1; }
+          test -f "$APP_PATH/Info.plist" || { echo "ERROR: Info.plist missing inside $APP_PATH"; exit 1; }
 
           rm -rf "$CM_BUILD_DIR/ipa_root"
           mkdir -p "$CM_BUILD_DIR/ipa_root/Payload"
           cp -R "$APP_PATH" "$CM_BUILD_DIR/ipa_root/Payload/"
-          xattr -cr "$CM_BUILD_DIR/ipa_root/Payload/PantsirS1M.app" || true
-
-          # Создаём корректный LC_CODE_SIGNATURE, чтобы GBox (zsign) переподписал без ошибки
-          codesign --force --deep --sign - --timestamp=none "$CM_BUILD_DIR/ipa_root/Payload/PantsirS1M.app"
 
           cd "$CM_BUILD_DIR/ipa_root"
-          zip -qr -X "$CM_BUILD_DIR/build/PantsirS1M_v10.ipa" Payload
+          zip -qr -X "$CM_BUILD_DIR/$IPA_NAME" Payload
 
-          unzip -tq "$CM_BUILD_DIR/build/PantsirS1M_v10.ipa"
-          ls -lh "$CM_BUILD_DIR/build/PantsirS1M_v10.ipa"
+          unzip -l "$CM_BUILD_DIR/$IPA_NAME" | grep -E "Payload/[^/]+\.app/Info\.plist$"
+          ls -lh "$CM_BUILD_DIR/$IPA_NAME"
     artifacts:
-      - build/PantsirS1M_v10.ipa
+      - $CM_BUILD_DIR/PantsirS1M_v11.ipa
