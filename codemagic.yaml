@@ -11,10 +11,10 @@ workflows:
       - name: Unpack ZIP Archives
         script: |
           rm -rf PantsirS1M project.yml
-          for z in PantsirS1M_*.zip; do
-            echo "Unpacking $z..."
-            unzip -oq "$z"
-          done
+          unzip -oq PantsirS1M_CodeAndAssets.zip
+          unzip -oq PantsirS1M_Models_1.zip
+          unzip -oq PantsirS1M_Models_2.zip
+          unzip -oq PantsirS1M_Models_3.zip
 
       - name: Generate Xcode Project (XcodeGen)
         script: |
