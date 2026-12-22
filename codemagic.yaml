@@ -13,18 +13,16 @@ workflows:
       - name: Unpack ZIPs & Generate Xcode Project
         script: |
           set -e
-          # Если в репозитории лежат ZIP-архивы — распаковываем их автоматически
-          for z in PantsirS1M_CodeAndAssets*.zip PantsirS1M_Model_*.zip; do
+          for z in PantsirS1M_CodeAndAssets*.zip PantsirS1M_BaseAndHangar*.zip PantsirS1M_Model_*.zip; do
             if [ -f "$z" ]; then
               echo "Unpacking $z..."
               unzip -qo "$z" -d "$CM_BUILD_DIR"
             fi
           done
 
-          # Находим project.yml в корне или в подпапке
           SPEC_PATH=$(find "$CM_BUILD_DIR" -maxdepth 3 -name "project.yml" | head -n 1)
           if [ -z "$SPEC_PATH" ]; then
-            echo "ERROR: project.yml not found anywhere in repository! Contents:"
+            echo "ERROR: project.yml not found anywhere in repository!"
             ls -la "$CM_BUILD_DIR"
             exit 1
           fi
