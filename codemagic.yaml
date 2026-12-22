@@ -10,16 +10,38 @@ workflows:
         HOMEBREW_NO_AUTO_UPDATE: "1"
         HOMEBREW_NO_INSTALL_CLEANUP: "1"
     scripts:
-      - name: Generate Xcode Project (Fast XcodeGen)
+      - name: Unpack ZIPs & Generate Xcode Project
         script: |
+          set -e
+          # Если в репозитории лежат ZIP-архивы — распаковываем их автоматически
+          for z in PantsirS1M_CodeAndAssets*.zip PantsirS1M_Model_*.zip; do
+            if [ -f "$z" ]; then
+              echo "Unpacking $z..."
+              unzip -qo "$z" -d "$CM_BUILD_DIR"
+            fi
+          done
+
+          # Находим project.yml в корне или в подпапке
+          SPEC_PATH=$(find "$CM_BUILD_DIR" -maxdepth 3 -name "project.yml" | head -n 1)
+          if [ -z "$SPEC_PATH" ]; then
+            echo "ERROR: project.yml not found anywhere in repository! Contents:"
+            ls -la "$CM_BUILD_DIR"
+            exit 1
+          fi
+          PROJ_DIR=$(dirname "$SPEC_PATH")
+          echo "Using project directory: $PROJ_DIR"
+          echo "PROJ_DIR=$PROJ_DIR" >> "$CM_ENV"
+
           if ! command -v xcodegen >/dev/null 2>&1; then
             brew install xcodegen
           fi
+          cd "$PROJ_DIR"
           xcodegen generate
 
       - name: Fast Unsigned Release Build
         script: |
           set -o pipefail
+          cd "$PROJ_DIR"
           xcodebuild build \
             -project PantsirS1M.xcodeproj \
             -scheme PantsirS1M \
