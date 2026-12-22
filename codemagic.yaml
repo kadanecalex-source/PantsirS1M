@@ -1,43 +1,43 @@
 workflows:
-  ios-ipa:
-    name: Build Unsigned iOS IPA (v11)
+  ios-unsigned-ipa:
+    name: Fast Unsigned iOS IPA (GBox)
     instance_type: mac_mini_m2
-    max_build_duration: 60
+    max_build_duration: 45
     environment:
       xcode: 26.4
       vars:
-        IPA_NAME: "PantsirS1M_v11.ipa"
+        IPA_NAME: "PantsirS1M.ipa"
+        HOMEBREW_NO_AUTO_UPDATE: "1"
+        HOMEBREW_NO_INSTALL_CLEANUP: "1"
     scripts:
-      - name: Unpack ZIP Archives
-        script: |
-          rm -rf PantsirS1M project.yml
-          unzip -oq PantsirS1M_CodeAndAssets.zip
-          unzip -oq PantsirS1M_Models_1.zip
-          unzip -oq PantsirS1M_Models_2.zip
-          unzip -oq PantsirS1M_Models_3.zip
-
-      - name: Generate Xcode Project (XcodeGen)
+      - name: Generate Xcode Project (Fast XcodeGen)
         script: |
           if ! command -v xcodegen >/dev/null 2>&1; then
             brew install xcodegen
           fi
           xcodegen generate
 
-      - name: Build Unsigned Archive
+      - name: Fast Unsigned Release Build
         script: |
-          xcodebuild archive \
+          set -o pipefail
+          xcodebuild build \
             -project PantsirS1M.xcodeproj \
             -scheme PantsirS1M \
             -configuration Release \
             -destination "generic/platform=iOS" \
-            -archivePath "$CM_BUILD_DIR/PantsirS1M.xcarchive" \
+            -jobs "$(sysctl -n hw.ncpu)" \
+            CONFIGURATION_BUILD_DIR="$CM_BUILD_DIR/build_out" \
+            DEBUG_INFORMATION_FORMAT=dwarf \
+            GCC_GENERATE_DEBUGGING_SYMBOLS=NO \
+            COMPILER_INDEX_STORE_ENABLE=NO \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY=""
+            CODE_SIGN_IDENTITY="" \
+            -quiet
 
       - name: Package & Verify Unsigned IPA
         script: |
-          APP_PATH="$CM_BUILD_DIR/PantsirS1M.xcarchive/Products/Applications/PantsirS1M.app"
+          APP_PATH="$CM_BUILD_DIR/build_out/PantsirS1M.app"
           test -d "$APP_PATH" || { echo "ERROR: .app bundle missing at $APP_PATH"; exit 1; }
           test -f "$APP_PATH/Info.plist" || { echo "ERROR: Info.plist missing inside $APP_PATH"; exit 1; }
 
@@ -46,9 +46,12 @@ workflows:
           cp -R "$APP_PATH" "$CM_BUILD_DIR/ipa_root/Payload/"
 
           cd "$CM_BUILD_DIR/ipa_root"
-          zip -qr -X "$CM_BUILD_DIR/$IPA_NAME" Payload
+          zip -q -0 -r -X "$CM_BUILD_DIR/$IPA_NAME" Payload
 
-          unzip -l "$CM_BUILD_DIR/$IPA_NAME" | grep -E "Payload/[^/]+\.app/Info\.plist$"
+          unzip -l "$CM_BUILD_DIR/$IPA_NAME" | grep -E "Payload/[^/]+\.app/Info\.plist$" || {
+            echo "ERROR: Payload/*.app/Info.plist not found at IPA zip root!"
+            exit 1
+          }
           ls -lh "$CM_BUILD_DIR/$IPA_NAME"
     artifacts:
-      - $CM_BUILD_DIR/PantsirS1M_v11.ipa
+      - $CM_BUILD_DIR/PantsirS1M.ipa
